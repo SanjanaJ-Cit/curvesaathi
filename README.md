@@ -51,9 +51,9 @@ Where it fails or is unproven:
 [Demo video](docs/CurveSaathi_demo.mp4) | [Pitch deck](docs/CurveSaathi_pitch.pdf)
 
 ## 8. Team
-| Member | 
-|---|---|
-| Sanjana J | 
-| Tamilvizhi S | 
+| Member |
+|---|
+| Sanjana J |
+| Tamilvizhi S |
 | Tarunkumar A |
 | Kamesh B |
