@@ -1,0 +1,36 @@
+noise,radius,shouldWarn,detectedPct,medianRadiusErrPct,extraAlarmsPerKm
+no noise,30,true,100,17,0
+no noise,60,true,100,0,0
+no noise,100,true,100,1,0
+no noise,300,false,0,,0
+no noise,straight,false,,,0
+drift 3 m,30,true,100,13,0
+drift 3 m,60,true,100,5,0
+drift 3 m,100,true,100,6,0
+drift 3 m,300,false,0,,0
+drift 3 m,straight,false,,,0
+drift 5 m,30,true,100,13,0
+drift 5 m,60,true,100,8,0.01
+drift 5 m,100,true,100,10,0.03
+drift 5 m,300,false,37,59,0.06
+drift 5 m,straight,false,,,0.01
+drift 10 m,30,true,100,20,1.31
+drift 10 m,60,true,100,20,1.43
+drift 10 m,100,true,100,43,1.7
+drift 10 m,300,false,100,70,2.69
+drift 10 m,straight,false,,,2.29
+jitter 1 m,30,true,100,17,0
+jitter 1 m,60,true,100,5,0
+jitter 1 m,100,true,100,2,0
+jitter 1 m,300,false,0,,0
+jitter 1 m,straight,false,,,0
+jitter 3 m,30,true,100,13,0.32
+jitter 3 m,60,true,100,23,0.39
+jitter 3 m,100,true,100,13,0.46
+jitter 3 m,300,false,75,65,0.77
+jitter 3 m,straight,false,,,0.59
+jitter 5 m,30,true,96,23,3.12
+jitter 5 m,60,true,100,53,3.1
+jitter 5 m,100,true,100,71,3.35
+jitter 5 m,300,false,100,93,4.31
+jitter 5 m,straight,false,,,4.91

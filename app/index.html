@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CurveSaathi</title><style>
+body{margin:0;font:15px system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
+header{padding:12px 20px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}h1{margin:0;font-size:22px;color:#fbbf24}
+.bar{padding:0 20px 10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button,label.btn{background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:8px 14px;cursor:pointer;font:inherit}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:0 20px 20px}
+canvas{width:100%;background:#111c33;border-radius:8px}
+#alert{font-size:26px;font-weight:700;padding:18px;border-radius:8px;background:#14532d;text-align:center}
+#alert.warn{background:#b91c1c}
+table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border-bottom:1px solid #334155;padding:6px;text-align:right}
+small{color:#94a3b8}</style></head><body>
+<header><h1>CurveSaathi</h1><span>Warns a rider before a sharp curve. Works offline.</span></header>
+<div class="bar">
+<button id="demo">Load demo road (synthetic)</button>
+<label class="btn">Open GPX<input id="file" type="file" accept=".gpx" hidden></label>
+<button id="rev">Reverse direction</button><button id="ride">Simulate ride</button>
+<button id="live">Live GPS</button><button id="csv">Export sign list (CSV)</button>
+<span>Approach speed <input id="v" type="range" min="40" max="90" step="5" value="60"> <b id="vv">60</b> km/h</span>
+</div>
+<main><div><canvas id="map" width="800" height="560"></canvas></div>
+<div><div id="alert">Load a road to begin</div><p id="status"></p>
+<table><thead><tr><th>Curve</th><th>At (m)</th><th>Radius (m)</th><th>Advisory km/h</th><th>Warn at (m)</th></tr></thead><tbody id="rows"></tbody></table>
+<p><small>Advisory speed uses V = &radic;(127 R (e+f)), e = 0.04, f = 0.15. Guidance only: it does not know about rain, sand, traffic or sight distance. Obey posted signs.</small></p></div></main>
+<script src="engine.js"></script><script src="demo.js"></script><script>
+const $=id=>document.getElementById(id);let pts=[],res={path:[],curves:[]},pos=null,timer=null,watch=null,spoken=new Set(),name="";
+function stop(){clearInterval(timer);timer=null;if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;pos=null;spoken.clear()}
+function load(p,n){stop();pts=p;name=n;run()}
+function run(){res=CurveGuard.analyse(pts,{approach:+$("v").value});
+ $("rows").innerHTML=res.curves.map(c=>`<tr><td>${c.id}</td><td>${c.startM}</td><td>${c.radiusM}</td><td>${c.advisory}</td><td>${c.warnAtM}</td></tr>`).join("");
+ $("status").textContent=name+": "+((res.path.length-1)*5/1000).toFixed(2)+" km, "+res.curves.length+" sharp curve(s)";show("Road clear",false);draw()}
+function show(t,w){$("alert").textContent=t;$("alert").className=w?"warn":""}
+function draw(){const cv=$("map"),g=cv.getContext("2d");g.clearRect(0,0,cv.width,cv.height);const P=res.path;if(!P.length)return;
+ const xs=P.map(p=>p.x),ys=P.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const s=Math.min((cv.width-80)/(x1-x0||1),(cv.height-80)/(y1-y0||1));
+ const at=p=>[40+(p.x-x0)*s,cv.height-40-(p.y-y0)*s];
+ const line=(a,b,c,w)=>{g.beginPath();for(let i=a;i<=b;i++)g.lineTo(...at(P[i]));g.strokeStyle=c;g.lineWidth=w;g.lineCap="round";g.stroke()};
+ line(0,P.length-1,"#64748b",7);
+ for(const c of res.curves){line(c.start,c.end,"#ef4444",9);
+  const w=at(P[Math.round(c.warnAtM/5)]);g.fillStyle="#fbbf24";g.beginPath();g.arc(...w,7,0,7);g.fill();
+  const m=at(P[Math.round((c.start+c.end)/2)]);g.fillStyle="#fff";g.font="bold 18px system-ui";g.fillText(c.id+": "+c.advisory+" km/h",m[0]+10,m[1]-8)}
+ g.fillStyle="#94a3b8";g.font="14px system-ui";g.fillText("S start",at(P[0])[0],at(P[0])[1]+22);
+ if(pos!=null){g.fillStyle="#38bdf8";g.beginPath();g.arc(...at(P[pos]),11,0,7);g.fill()}}
+function beep(){try{const a=beep.a||(beep.a=new AudioContext()),o=a.createOscillator();o.frequency.value=880;o.connect(a.destination);o.start();o.stop(a.currentTime+.25)}catch(e){}}
+function update(i){pos=i;const m=i*5;const c=res.curves.find(c=>m>=c.warnAtM&&i<=c.end);
+ if(c){show(`SHARP CURVE ${m<c.startM?"in "+(c.startM-m)+" m":"now"}: ${c.advisory} km/h`,true);
+  if(!spoken.has(c.id)){spoken.add(c.id);beep();try{speechSynthesis.speak(new SpeechSynthesisUtterance(`Sharp curve ahead. Slow to ${c.advisory}.`))}catch(e){}}}
+ else show("Road clear",false);draw()}
+$("demo").onclick=()=>load(DEMO,"Synthetic demo road");
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;const d=new DOMParser().parseFromString(await f.text(),"text/xml");
+ const p=[...d.querySelectorAll("trkpt,rtept")].map(n=>({lat:+n.getAttribute("lat"),lon:+n.getAttribute("lon")}));
+ if(p.length<3){show("No track points in that file",true);return}load(p,f.name)};
+$("rev").onclick=()=>load([...pts].reverse(),name.replace(" (reversed)","")+(name.includes("(reversed)")?"":" (reversed)"));
+$("v").oninput=()=>{$("vv").textContent=$("v").value;if(pts.length){stop();run()}};
+$("ride").onclick=()=>{if(!res.path.length)return;stop();let m=0,v=+$("v").value/3.6;
+ timer=setInterval(()=>{const c=res.curves.find(c=>m>=c.warnAtM&&m<=c.end*5),goal=(c?c.advisory:+$("v").value)/3.6;
+  v+=Math.max(-.4,Math.min(.2,goal-v));m+=v*.4;const i=Math.min(res.path.length-1,Math.round(m/5));update(i);
+  if(i>=res.path.length-1){clearInterval(timer);show("Ride finished",false)}},100)}; // 4x real time
+$("live").onclick=()=>{if(!res.path.length)return;stop();if(!navigator.geolocation){show("No GPS in this browser",true);return}
+ watch=navigator.geolocation.watchPosition(g=>{const o=pts[0],k=Math.cos(o.lat*Math.PI/180),R=6371000*Math.PI/180;
+  const x=(g.coords.longitude-o.lon)*R*k,y=(g.coords.latitude-o.lat)*R;let best=0,d=1e12;
+  res.path.forEach((p,i)=>{const q=Math.hypot(p.x-x,p.y-y);if(q<d){d=q;best=i}});
+  if(d>50){show("Off the loaded road",false);return}update(best)},()=>show("GPS unavailable",true),{enableHighAccuracy:true})};
+$("csv").onclick=()=>{const t="curve,start_m,length_m,radius_m,advisory_kmh,sign_at_m\n"+res.curves.map(c=>[c.id,c.startM,c.lengthM,c.radiusM,c.advisory,c.warnAtM].join()).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download="curve_sign_list.csv";a.click()};
+</script></body></html>
